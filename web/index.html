@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#144c44">
+  <title>评论区做游戏</title>
+  <meta name="description" content="你站在一个只有草地和远山的世界里。走进去看看，告诉我们你想加的第一样东西。">
+  <meta property="og:title" content="评论区做游戏">
+  <meta property="og:description" content="第一期，从一片草地开始。用电脑或手机探索评论区共创的 3D 世界。">
+  <meta property="og:image" content="ridge.webp">
+  <link rel="icon" type="image/svg+xml" href="mark.svg">
+  <link rel="preload" as="image" href="ridge.webp">
+  <link rel="stylesheet" href="style.css">
+  <script type="module" src="game.js"></script>
+</head>
+<body data-mode="menu">
+<svg class="defs" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
+  <symbol id="i-full" viewBox="0 0 24 24"><path d="M9 3H4a1 1 0 0 0-1 1v5m12-6h5a1 1 0 0 1 1 1v5M3 15v5a1 1 0 0 0 1 1h5m6 0h5a1 1 0 0 0 1-1v-5"/></symbol>
+  <symbol id="i-small" viewBox="0 0 24 24"><path d="M3 9h6V3m6 0v6h6M3 15h6v6m6 0v-6h6"/></symbol>
+  <symbol id="i-help" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.5"/><path d="M9 9a3 3 0 1 1 5.1 2.1C13 12 12 12 12 14m0 3v.12"/></symbol>
+  <symbol id="i-film" viewBox="0 0 24 24"><rect x="2" y="5.5" width="13" height="13" rx="2.8"/><path d="m15 10 5.6-3.3q1.4-.8 1.4 1v8.6q0 1.8-1.4 1L15 14Z"/></symbol>
+  <symbol id="i-code" viewBox="0 0 24 24"><path d="m7 6-6 6 6 6M17 6l6 6-6 6M14 3l-4 18"/></symbol>
+  <symbol id="i-close" viewBox="0 0 24 24"><path d="m5 5 14 14M19 5 5 19"/></symbol>
+  <symbol id="i-menu" viewBox="0 0 24 24"><path d="M3 5h18M3 12h18M3 19h18"/></symbol>
+  <symbol id="i-fly" viewBox="0 0 24 24"><path d="M21 3 2 10l8 3.6L14 22l7-19ZM10 13.6 21 3"/></symbol>
+  <symbol id="i-up" viewBox="0 0 24 24"><path d="M12 21V4m-7 7 7-7 7 7"/></symbol>
+  <symbol id="i-down" viewBox="0 0 24 24"><path d="M12 3v17m-7-7 7 7 7-7"/></symbol>
+  <symbol id="i-home" viewBox="0 0 24 24"><path d="M2 11 12 3l10 8m-17-2v11h5v-6h4v6h5V9"/></symbol>
+</svg>
+<main>
+  <canvas id="world" aria-label="可以步行和飞行探索的 3D 原野"></canvas>
+  <div id="shade"></div>
+  <div id="home">
+    <div class="brand" aria-hidden="true">
+      <svg viewBox="0 0 62 54" fill="none"><path d="M8 4h46a5 5 0 0 1 5 5v28a5 5 0 0 1-5 5H30L18 51v-9H8a5 5 0 0 1-5-5V9a5 5 0 0 1 5-5Z" fill="#fffef5"/><path d="M14 23h14m-7-7v14" stroke="#286e81" stroke-width="4.6" stroke-linecap="round"/><circle cx="39" cy="26" r="3.4" fill="#286e81"/><circle cx="47" cy="19" r="3.4" fill="#286e81"/></svg>
+    </div>
+    <div class="intro">
+      <div class="episode"><span></span>第一期<i></i>从一片草地开始</div>
+      <h1>评论区做游戏<svg class="glint" viewBox="0 0 52 54" aria-hidden="true"><path d="m6 21 7-18q2-4 6-2l4 2q2 2 0 6L12 24q-2 3-5 1Z M20 30l21-15q4-2 6 2l2 5q1 3-3 4l-23 10q-5 2-3-6Z M23 43l17-1q4 0 3 5l-1 4q-1 2-5 1l-15-4Z"/></svg></h1>
+      <div class="actions">
+        <button class="primary" id="enter" disabled><svg viewBox="0 0 24 24" fill="currentColor"><path d="M6 4q0-3 3-1.4l12 7.6q2.6 1.8 0 3.6l-12 7.6Q6 23 6 20Z"/></svg><span>载入世界中…</span></button>
+        <button class="glass" id="movie" disabled><svg class="icon"><use href="#i-film"/></svg>自动漫游</button>
+      </div>
+      <p id="status" role="status"></p>
+    </div>
+    <a class="license" href="license.txt" target="_blank" rel="noopener">源码公开，禁止未经授权的商业使用。</a>
+  </div>
+  <nav aria-label="游戏工具">
+    <a class="glass" id="code" href="https://github.com/snowsnow0926/pinglunqu-zuo-youxi" target="_blank" rel="noopener" aria-label="在 GitHub 查看源码"><svg class="icon"><use href="#i-code"/></svg><span>项目源码</span></a>
+    <button class="glass round" id="help" aria-label="操作说明" title="操作说明"><svg class="icon"><use href="#i-help"/></svg></button>
+    <button class="glass round" id="full" aria-label="全屏" title="全屏"><svg class="icon"><use href="#i-full"/></svg></button>
+  </nav>
+  <div id="hud">
+    <button id="pause" class="glass round" aria-label="菜单"><svg class="icon"><use href="#i-menu"/></svg></button>
+    <div id="touch">
+      <div id="stick" aria-label="移动摇杆"><span></span></div>
+      <div class="touch-actions">
+        <button class="glass round" id="fly" aria-label="飞行"><svg class="icon"><use href="#i-fly"/></svg></button>
+        <button class="glass round" id="jump" aria-label="跳跃或上升"><svg class="icon"><use href="#i-up"/></svg></button>
+        <button class="glass round" id="down" aria-label="下降" hidden><svg class="icon"><use href="#i-down"/></svg></button>
+      </div>
+    </div>
+  </div>
+  <div id="tip" role="status"></div>
+  <button id="stop" class="glass round" aria-label="停止漫游" title="停止漫游"><svg class="icon"><use href="#i-close"/></svg></button>
+  <dialog id="panel" aria-labelledby="dialog-title">
+    <div class="dialog-title"><h2 id="dialog-title">操作说明</h2><button id="close" class="round" aria-label="关闭"><svg class="icon"><use href="#i-close"/></svg></button></div>
+    <div class="desktop-help">
+      <p><span>移动和加速</span><b>W A S D　·　Shift</b></p>
+      <p><span>环顾四周</span><b>移动鼠标或按住拖动</b></p>
+      <p><span>跳跃</span><b>空格</b></p>
+      <p><span>飞行 / 上升 / 下降</span><b>F　·　E　·　Q</b></p>
+      <p><span>山脊 / 谷底 / 俯瞰</span><b>1　·　2　·　3</b></p>
+      <p><span>自动漫游 / 回到起点</span><b>C　·　R</b></p>
+      <p><span>释放鼠标或暂停</span><b>Esc</b></p>
+    </div>
+    <div class="touch-help">
+      <p><span>移动</span><b>拖动左下角摇杆</b></p>
+      <p><span>环顾四周</span><b>滑动画面右侧</b></p>
+      <p><span>跳跃</span><b>轻触上升键</b></p>
+      <p><span>飞行</span><b>轻触纸飞机，按住升降键</b></p>
+    </div>
+    <div class="panel-actions">
+      <button id="again">回到起点</button>
+      <button id="showfilm">自动漫游</button>
+      <button id="homebutton">返回首页</button>
+    </div>
+    <button class="primary" id="resume">知道了</button>
+  </dialog>
+  <noscript>请启用 JavaScript 后重新打开游戏。</noscript>
+</main>
+</body>
+</html>
