@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256">
+<defs>
+<linearGradient id="sky" x2="0" y2="1">
+<stop stop-color="#2370ba"/><stop offset="1" stop-color="#aee7ee"/>
+</linearGradient>
+<clipPath id="outline"><rect x="7" y="7" width="242" height="242" rx="55"/></clipPath>
+</defs>
+<g clip-path="url(#outline)">
+<path fill="url(#sky)" d="M0 0H256V256H0z"/>
+<circle cx="185" cy="81" r="36" fill="#ffea9a"/>
+<path fill="#619aba" d="M-10 158L103 47L164 111L188 90L259 163V249H0Z"/>
+<path fill="#356390" d="M-10 158L103 47L84 105L96 115L45 197H0Z"/>
+<path fill="#fffcde" d="M58 91L103 47L151 98L118 82L108 96L89 82Z"/>
+<path fill="#b9e5e6" d="M58 91L103 47L89 82Z"/>
+<path fill="#5cbe85" d="M0 141L43 136L148 179L259 139V260H0Z"/>
+<path fill="#306a70" d="M0 149L44 136L29 194L0 213Z"/>
+<path fill="#8cd661" d="M51 260L81 179L179 135L256 121V256Z"/>
+<path fill="#dbee76" d="M256 121L194 163L81 179L179 135Z"/>
+<path fill="#1e8270" d="M-9 201L78 175L255 246V257H0Z"/>
+<path fill="#1f595e" d="M0 198L78 175L116 249H0Z"/>
+<path fill="#389865" d="M109 192L257 160V256Z"/>
+</g>
+</svg>

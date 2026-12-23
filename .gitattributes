@@ -1,0 +1,8 @@
+* text=auto eol=lf
+*.land binary
+*.mist binary
+*.webp binary
+*.jpg binary
+*.bin binary
+*.png binary
+*.deflate binary
