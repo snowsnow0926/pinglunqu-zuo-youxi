@@ -52,28 +52,82 @@ export function readLand(buffer) {
   return {pos,colors,uv,indices,height};
 }
 
+export function readCity(buffer){
+  const [magic,n,m,padded]=new Uint32Array(buffer,0,4);
+  const start=16+padded, atlas=start+n*4+m*4;
+  if(magic!==0x31464349||padded<6*n||atlas+2097152>=buffer.byteLength)
+    throw Error('地标数据不完整');
+  const delta=new Int16Array(buffer,16,n*3),pos=new Float32Array(n*3);
+  for(let k=0;k<3;k++){
+    let v=0;
+    for(let i=k;i<delta.length;i+=3)pos[i]=(v+=delta[i])/100;
+  }
+  const colors=new Uint8Array(buffer,start,n*4);
+  const indices=new Uint32Array(buffer,start+n*4,m);
+  for(let i=1;i<m;i++)indices[i]+=indices[i-1];
+  const relief=new Uint8Array(buffer,atlas,2097152);
+  const groups=JSON.parse(new TextDecoder().decode(new Uint8Array(buffer,atlas+relief.length)));
+  return {pos,colors,indices,relief,groups};
+}
+
+// Resolve the player's movement against local building courses. The previous
+// position distinguishes a wall from a roof or the underside of a bridge.
+function collide(groups,cam,x,z){
+  let floor=-Infinity,ceiling=Infinity;
+  for(const g of groups){
+    const dx=x-g.x,dz=z-g.z;
+    if(dx*dx+dz*dz>(g.name==='stone'?36:40000))continue;
+    const ox=(cam.x-g.x)*g.c-(cam.z-g.z)*g.s,oz=(cam.x-g.x)*g.s+(cam.z-g.z)*g.c;
+    let u=dx*g.c-dz*g.s,v=dx*g.s+dz*g.c;
+    for(const [a,b,c,d,low,top,end] of g.boxes){
+      if(u<=a-.32||u>=c+.32||v<=b-.32||v>=d+.32)continue;
+      if(end!==undefined&&(v<b||v>d))continue;
+      const high=end===undefined?top:top+(end-top)*(v-b)/(d-b);
+      if(cam.y>=high+(cam.fly ? .91 : 1.4)||(end!==undefined&&ox>=a-.321&&ox<=c+.321))floor=Math.max(floor,high);
+      else if(cam.y<=low-.13)ceiling=Math.min(ceiling,low-.14);
+      else if(ox<=a-.319)u=a-.32;
+      else if(ox>=c+.319)u=c+.32;
+      else if(oz<=b-.319)v=b-.32;
+      else if(oz>=d+.319)v=d+.32;
+      else floor=Math.max(floor,high);
+    }
+    x=g.x+u*g.c+v*g.s;z=g.z-u*g.s+v*g.c;
+  }
+  return {x,z,floor,ceiling};
+}
+
 export const rad=Math.PI/180;
 export const clamp=(v,min,max)=>Math.max(min,Math.min(max,v));
 function smooth(a,b,t) {
   const u=clamp((t-a)/(b-a),0,1);
   return u*u*(3-2*u);
 }
-export function newCamera(ground) {
-  const start=ground(-8,40.5)+1.73, end=ground(4,-40)+1.73;
+export function newCamera(ground,groups) {
+  const [stone,city]=groups;
   let vx=0,vy=0,vz=0,up=0,landed=true;
   const cam={ x:0,y:0,z:0,yaw:0,pitch:0,fov:58,time:0,fly:false,
+    nearStone(){
+      return Math.hypot(this.x-stone.x,this.z-stone.z)<=5.8&&Math.abs(this.y-stone.y-1.8)<3.5;
+    },
+    face(target,pitch){
+      this.yaw=Math.atan2(this.x-target.x,this.z-target.z);
+      this.pitch=pitch*rad;
+      this.stop();
+    },
     reset(slot=1){
+      const start=ground(-8,40.5)+1.73, end=ground(4,-40)+1.73;
       this.fly=slot===3;
       [this.x,this.y,this.z,this.pitch,this.yaw]=
         slot===2?[4,end,-40,4,2]:slot===3?[-5,56,31,-12,-3]:[-8,start,40.5,4.3,0];
       this.pitch*=rad;this.yaw*=rad;this.fov=58;
+      if(slot===4)this.face(city,19);
       if(slot===1)this.time=0;
       this.stop();landed=!this.fly;
     },
     stop(){vx=vy=vz=up=0;},
     toggleFly(){
       this.fly=!this.fly;this.stop();landed=false;
-      if(!this.fly)this.y=Math.max(this.y,ground(this.x,this.z)+1.73);
+      if(!this.fly)this.y=Math.max(this.y,Math.max(ground(this.x,this.z),collide(groups,this,this.x,this.z).floor)+1.73);
     },
     jump(){if(landed&&!this.fly){up=5.1;landed=false;}},
     look(x,y){
@@ -92,21 +146,25 @@ export function newCamera(ground) {
       let x=this.x+vx*dt,z=this.z+vz*dt;
       const bound=Math.max(1,Math.hypot(x,z)/1400);
       x/=bound;z/=bound;
-      let h=ground(x,z)+1.73;
-      if(this.fly)this.y=clamp(this.y+vy*dt,h-.8,640);
+      const hit=collide(groups,this,x,z);
+      x=hit.x;z=hit.z;
+      let h=Math.max(ground(x,z),hit.floor)+1.73;
+      if(this.fly)this.y=clamp(this.y+vy*dt,h-.8,Math.min(640,hit.ceiling));
       else {
         const planar=Math.hypot(vx,vz)*dt;
         if(h-this.y>Math.max(.06,planar*1.06)&&(landed||up<=0)){
-          x=this.x;z=this.z;h=ground(x,z)+1.73;
+          x=this.x;z=this.z;h=Math.max(ground(x,z),collide(groups,this,x,z).floor)+1.73;
         }
         up=Math.max(up-16*dt,-46);
         this.y+=up*dt;
+        if(this.y>hit.ceiling){this.y=hit.ceiling;up=0;}
         if(this.y<=h||(landed&&this.y<h+planar+.018)){this.y=h;up=0;landed=true;}
         else landed=false;
       }
       this.x=x;this.z=z;
     },
     film(t){
+      const start=ground(-8,40.5)+1.73, end=ground(4,-40)+1.73;
       this.time=t;
       const a=smooth(0,4.25,t), b=smooth(3.2,14.6,t), swell=Math.sin(Math.PI*b);
       this.x=-5-3*a+12*b-3.1*swell;

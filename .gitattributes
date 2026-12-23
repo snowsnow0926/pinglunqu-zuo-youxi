@@ -1,5 +1,6 @@
 * text=auto eol=lf
 *.land binary
+*.grove binary
 *.mist binary
 *.webp binary
 *.jpg binary

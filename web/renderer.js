@@ -1,6 +1,6 @@
 import {expand} from './quick.js';
-import {common,ground,sky} from './shaders.js';
-import {getBytes,readLand,rad} from './world.js';
+import {common,ground,sky,landmarks} from './shaders.js';
+import {getBytes,readLand,readCity,rad} from './world.js';
 
 const shared=`#version 300 es
 precision highp float;
@@ -27,13 +27,13 @@ void main(){
   const float near=.08, far=5600.;
   gl_Position=vec4(p.xy/scale,((far+near)*p.z-2.*far*near)/(far-near),p.z);
 }`;
-const surfaceFS=shared+common+`
+const surfaceInputs=shared+common+`
 in vec3 place;
 in vec4 COLOR;
 in vec2 UV;
 flat in float face;
 out vec4 pixel;
-`+ground;
+`;
 const skyVS=shared+`
 out vec3 direction;
 void main(){
@@ -59,6 +59,8 @@ function program(gl,vs,fs){
   gl.linkProgram(p);
   if(!gl.getProgramParameter(p,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(p));
   const u=name=>gl.getUniformLocation(p,name);
+  gl.useProgram(p);
+  gl.uniform1i(u('relief'),1);
   const origin=u('CAMERA_POSITION_WORLD'), basis=u('axes'),time=u('world_time'),scale=u('scale');
   return (camera,axes,x,y)=>{
     gl.useProgram(p);
@@ -90,16 +92,23 @@ export async function buildRenderer(canvas){
   const gl=canvas.getContext('webgl2',{alpha:false,antialias:true,preserveDrawingBuffer:false});
   if(!gl)throw Error('WEBGL');
   if(!window.DecompressionStream)throw Error('DEFLATE');
-  const surface=program(gl,surfaceVS,surfaceFS), air=program(gl,skyVS,skyFS);
-  const [first,clouds]=await Promise.all([getBytes('meadow.bin').then(expand).then(readLand),getBytes('morning.bin')]);
+  const surface=program(gl,surfaceVS,surfaceInputs+ground), air=program(gl,skyVS,skyFS);
+  const scenery=program(gl,surfaceVS,surfaceInputs+'void main()'+landmarks);
+  const [first,clouds,city]=await Promise.all([getBytes('meadow.bin').then(expand).then(readLand),getBytes('morning.bin'),getBytes('city.bin').then(readCity)]);
   let land=first;
   const texture=gl.createTexture();
   cloudTexture(gl,clouds,texture);
+  gl.activeTexture(gl.TEXTURE1);
+  gl.bindTexture(gl.TEXTURE_2D,gl.createTexture());
+  gl.texImage2D(gl.TEXTURE_2D,0,gl.R8,1024,2048,0,gl.RED,gl.UNSIGNED_BYTE,city.relief);
+  gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR);
+  gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);
+  gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);
+  gl.activeTexture(gl.TEXTURE0);
   const vao=gl.createVertexArray();
   gl.bindVertexArray(vao);
   const buffers=[gl.createBuffer(),gl.createBuffer(),gl.createBuffer()];
-  function attribute(i,size,array,type){
-    const buffer=buffers[i];
+  function attribute(i,size,array,type,buffer=buffers[i]){
     gl.bindBuffer(gl.ARRAY_BUFFER,buffer);
     gl.bufferData(gl.ARRAY_BUFFER,array,gl.STATIC_DRAW);
     gl.enableVertexAttribArray(i);
@@ -116,6 +125,13 @@ export async function buildRenderer(canvas){
     land=data;
   }
   upload(land);
+  const cityVao=gl.createVertexArray();
+  gl.bindVertexArray(cityVao);
+  attribute(0,3,city.pos,gl.FLOAT,gl.createBuffer());
+  attribute(1,4,city.colors,gl.UNSIGNED_BYTE,gl.createBuffer());
+  gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,gl.createBuffer());
+  gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,city.indices,gl.STATIC_DRAW);
+  const cityCount=city.indices.length;
   gl.enable(gl.DEPTH_TEST);
   gl.depthFunc(gl.LEQUAL);
   const axes=new Float32Array(9);
@@ -138,6 +154,9 @@ export async function buildRenderer(canvas){
     surface(c,axes,x,y);
     gl.bindVertexArray(vao);
     gl.drawElements(gl.TRIANGLES,land.indices.length,gl.UNSIGNED_INT,0);
+    scenery(c,axes,x,y);
+    gl.bindVertexArray(cityVao);
+    gl.drawElements(gl.TRIANGLES,cityCount,gl.UNSIGNED_INT,0);
     air(c,axes,x,y);
     gl.bindVertexArray(null);
     gl.drawArrays(gl.TRIANGLES,0,3);
@@ -146,5 +165,5 @@ export async function buildRenderer(canvas){
     const [detail,sky]=await Promise.all([getBytes('land.bin').then(readLand),getBytes('cloud.bin')]);
     return ()=>{upload(detail);cloudTexture(gl,sky,texture);};
   }
-  return {draw,height:(x,z)=>land.height(x,z),refine};
+  return {draw,height:(x,z)=>land.height(x,z),refine,groups:city.groups};
 }

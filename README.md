@@ -2,13 +2,17 @@
 
 **[在线试玩](https://dsponline.cn/pinglunqu/)**　·　[参与讨论](https://github.com/snowsnow0926/pinglunqu-zuo-youxi/issues)　·　[非商业使用许可](LICENSE)
 
-我们从一片空地开始。你从山脊走下来，脚下是草地，前面是山谷。**如果只能加一样东西，你想加什么？第一次碰它会发生什么？**
+从山脊出发，走向前方的巨型石碑。走近按 **E**，可以读到改变这片原野的 B 站评论、玩家署名和改动生效时间。手机点「查看评论石碑」。
 
 ![从出生点望向山谷](web/ridge.webp)
 
-## 第一期 · 原野
+## 1.1 · 石碑与蔓生之城
 
-这是一张可以走进去的低多边形 3D 地图。没有预设角色、任务、建筑或采集系统。欢迎在视频评论区或 [Issues](https://github.com/snowsnow0926/pinglunqu-zuo-youxi/issues) 留下你的想法。
+这次收录了 **Tuhengyu-000** 的评论石碑和 **漠漠江雨一扁舟** 的巨构城市。背向太阳，沿石道走进层层拱门。按 **4** 可以从出生点直接望向巨城，按 **F** 飞上去看看垂藤和屋顶花园。
+
+![从山脊望向蔓生之城](web/city.webp)
+
+[下载 Windows 版](https://github.com/snowsnow0926/pinglunqu-zuo-youxi/releases/tag/v1.1)　·　欢迎在视频评论区或 [Issues](https://github.com/snowsnow0926/pinglunqu-zuo-youxi/issues) 留下你想加的下一样东西。
 
 ## 许可
 
@@ -16,7 +20,7 @@
 
 ## 浏览器试玩
 
-主站在[腾讯云](https://dsponline.cn/pinglunqu/)，另有[备用试玩站](https://pinglunqu-zuo-youxi.quentin-banks664932.chatgpt.site/)。点击「进入世界」即可自由探索，点「自动漫游」可观看 15 秒实机镜头。手机用左下角的摇杆移动，在画面右半边滑动视角。纸飞机按钮切换飞行，按住升降按钮调整高度。建议使用支持 WebGL 2 和 DecompressionStream 的现代浏览器。
+主站在[腾讯云](https://dsponline.cn/pinglunqu/)，[备用试玩站](https://pinglunqu-zuo-youxi.quentin-banks664932.chatgpt.site/)保留第一版原野。点击「进入世界」即可自由探索，点「自动漫游」可观看 15 秒实机镜头。手机用左下角的摇杆移动，在画面右半边滑动视角。纸飞机按钮切换飞行，按住升降按钮调整高度。建议使用支持 WebGL 2 和 DecompressionStream 的现代浏览器。
 
 ## 电脑操作
 
@@ -26,9 +30,11 @@
 | 鼠标 | 点击画面后环顾，Esc 释放 |
 | Shift、空格 | 加速、跳跃 |
 | F | 切换步行和飞行 |
-| E 或空格、Q | 飞行时上升、下降 |
+| E | 靠近石碑时打开或关闭记录，Esc 也可关闭 |
+| 空格、Q | 飞行时上升、下降，远离石碑时也可用 E 上升 |
 | 1 或 R | 回到出生点 |
 | 2、3 | 前往谷底、空中俯瞰 |
+| 4 | 从出生点望向蔓生之城 |
 | C | 播放或停止 15 秒运镜 |
 | F11 | 全屏 |
 
@@ -52,6 +58,8 @@ python -m http.server 8136 --bind 127.0.0.1 --directory dist
 
 - [FirstLand.tscn](FirstLand.tscn) 为主场景。[terrain.gd](scripts/terrain.gd) 从同一组三角形读取渲染网格和行走高度。
 - [explore.gd](scripts/explore.gd) 定义出生点、谷底、移动和电影镜头。后续各期可以沿原路线拍摄，方便对比。
+- [chronicle.json](world/chronicle.json) 保存收录的评论、署名、版本和北京时间。两个版本共用这份记录。新增评论时请保留已有条目的生效时间。
+- [bake-city.mjs](tools/bake-city.mjs) 生成两端通用的建筑、植被、阴影和碰撞数据，压缩后约 423 KB。修改地形或建筑后运行 `node tools/bake-city.mjs`，再构建网页版和 Windows 版。
 - [materials](materials) 包含地表、雾、天空和云影着色器。固定日照方向的地形阴影已预计算。
 - [world](world) 中的地形和云图可以重新生成。若要改动它们，使用 Python 3.12 和 NumPy 2.3.5，在工程根目录执行以下命令。前两行会覆盖已有地形和云图。
 
@@ -69,7 +77,7 @@ godot --headless --path . --export-release Windows ../Pinglunqu-Zuo-Youxi.exe
 
 ## 录制镜头
 
-先创建帧目录，再运行下方命令，将示例中的目录换成自己的路径。最后一个参数用 covers 导出两张 PNG，用 stills 加拍整秒检查帧，用 movie 输出 900 张 JPEG。
+先创建帧目录，再运行下方命令，将示例中的目录换成自己的路径。最后一个参数用 landmarks 导出山脊、巨城、石道和评论界面，用 covers 导出两张 PNG，用 stills 加拍整秒检查帧，用 movie 输出 900 张 JPEG。
 
 ~~~sh
 godot --path . --script res://tools/capture.gd --resolution 256x144 --disable-vsync --fixed-fps 60 -- /path/to/frames 3840 60 movie

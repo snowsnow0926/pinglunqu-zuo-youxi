@@ -29,7 +29,19 @@ func go() -> void:
 	canvas.add_child(stage)
 	for j in 5: await RenderingServer.frame_post_draw
 	var mode := args[3]
-	if mode!="movie":
+	if mode=="landmarks":
+		await snap("ridge")
+		stage.city_view()
+		await snap("city")
+		for i in 600: stage.advance(-Basis(Vector3.UP,stage.camera.rotation.y).z*9.4,1./60)
+		await snap("road")
+		stage.reset()
+		stage.camera.look_at(stage.scenery.stone+Vector3.UP*3.)
+		for i in 106: stage.advance(-Basis(Vector3.UP,stage.camera.rotation.y).z*4.4,1./60)
+		stage.ledger.open()
+		for j in 5: await RenderingServer.frame_post_draw
+		await snap("comments")
+	elif mode!="movie":
 		await snap("ridge")
 		stage.place(stage.FINISH,Vector2(4.,2.))
 		await snap("valley")
@@ -58,4 +70,6 @@ func snap(label: String) -> void:
 	var img := canvas.get_texture().get_image()
 	print("View ", label, " at ",stage.camera.position)
 	var err := img.save_png(dest.path_join(label+".png"))
+	if label in ["city","ridge"]:
+		img.save_webp(dest.path_join(label+".webp"),true,.91)
 	if err!=OK: printerr(err)

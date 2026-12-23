@@ -47,7 +47,8 @@ void fragment(){
     float clouds=1.0-.84*smoothstep(.67,.89,cover);
     float nearby=p.z+5.*sin(world_time*.08)+.31*p.x+4.5*value_noise((p.xz+wind)/12.);
     clouds*=1.-.77*smoothstep(18.,28.,nearby);
-    float direct=open*clouds;
+    float shadow=city_shadow(p);
+    float direct=open*clouds*(1.-shadow);
     float lit=smoothstep(-.14,.47,sun)*direct;
     float tone=clamp(.25+.45*sun,0.,1.);
     float meadow=smoothstep(.05,.91,hue+.14*(UV.y-.5)+.10*(face-.5));
@@ -73,6 +74,7 @@ void fragment(){
     cliff+=(.12*(face-.5)-ledge+.12*(UV.y-.5))*vec3(1.,.863,.692);
     vec3 ice=mix(vec3(.464,.656,.823),vec3(1.12,1.11,1.071),.1+.28*n.y+.56*smoothstep(-.23,.53,sun));
     vec3 col=mix(mix(turf,cliff,rock),ice,snow);
+    col*=1.-.22*shadow;
     col*=mix(vec3(.53,.585,.643),vec3(1.),ambient);
     float d=max(0.,dist-3.);
     float floor_fog=(1.-smoothstep(3.,107.,p.y))*(1.-exp(-.0042*d));

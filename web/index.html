@@ -4,14 +4,15 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
   <meta name="theme-color" content="#144c44">
-  <title>评论区做游戏</title>
-  <meta name="description" content="你站在一个只有草地和远山的世界里。走进去看看，告诉我们你想加的第一样东西。">
-  <meta property="og:title" content="评论区做游戏">
-  <meta property="og:description" content="第一期，从一片草地开始。用电脑或手机探索评论区共创的 3D 世界。">
+  <title>评论区做游戏 1.1 · 石碑与蔓生之城</title>
+  <meta name="description" content="走近出生点的石碑，读一读改变原野的 B 站评论。背向太阳，寻找藤蔓爬满的巨城。">
+  <meta property="og:title" content="评论区做游戏 1.1">
+  <meta property="og:description" content="山脊上多了一块评论石碑。转过身，蔓生之城在阳光下苏醒。">
   <meta property="og:image" content="ridge.webp">
   <link rel="icon" type="image/svg+xml" href="mark.svg">
   <link rel="preload" as="fetch" href="meadow.bin" crossorigin>
   <link rel="preload" as="fetch" href="morning.bin" crossorigin>
+  <link rel="preload" as="fetch" href="city.bin" crossorigin>
   <link rel="modulepreload" href="world.js">
   <link rel="modulepreload" href="renderer.js">
   <link rel="modulepreload" href="shaders.js">
@@ -34,14 +35,14 @@
   <symbol id="i-home" viewBox="0 0 24 24"><path d="M2 11 12 3l10 8m-17-2v11h5v-6h4v6h5V9"/></symbol>
 </svg>
 <main>
-  <canvas id="world" aria-label="可以步行和飞行探索的 3D 原野"></canvas>
+  <canvas id="world" aria-label="探索评论石碑和蔓生之城"></canvas>
   <div id="shade"></div>
   <div id="home">
     <div class="brand" aria-hidden="true">
       <svg viewBox="0 0 62 54" fill="none"><path d="M8 4h46a5 5 0 0 1 5 5v28a5 5 0 0 1-5 5H30L18 51v-9H8a5 5 0 0 1-5-5V9a5 5 0 0 1 5-5Z" fill="#fffef5"/><path d="M14 23h14m-7-7v14" stroke="#286e81" stroke-width="4.6" stroke-linecap="round"/><circle cx="39" cy="26" r="3.4" fill="#286e81"/><circle cx="47" cy="19" r="3.4" fill="#286e81"/></svg>
     </div>
     <div class="intro">
-      <div class="episode"><span></span>第一期<i></i>从一片草地开始</div>
+      <div class="episode"><span></span>版本 1.1<i></i>石碑与蔓生之城</div>
       <h1>评论区做游戏<svg class="glint" viewBox="0 0 52 54" aria-hidden="true"><path d="m6 21 7-18q2-4 6-2l4 2q2 2 0 6L12 24q-2 3-5 1Z M20 30l21-15q4-2 6 2l2 5q1 3-3 4l-23 10q-5 2-3-6Z M23 43l17-1q4 0 3 5l-1 4q-1 2-5 1l-15-4Z"/></svg></h1>
       <div class="actions">
         <button class="primary" id="enter" disabled><svg viewBox="0 0 24 24" fill="currentColor"><path d="M6 4q0-3 3-1.4l12 7.6q2.6 1.8 0 3.6l-12 7.6Q6 23 6 20Z"/></svg><span>载入世界中…</span></button>
@@ -57,6 +58,7 @@
     <button class="glass round" id="full" aria-label="全屏" title="全屏"><svg class="icon"><use href="#i-full"/></svg></button>
   </nav>
   <div id="hud">
+    <button id="read" hidden><kbd>E</kbd>查看评论石碑</button>
     <button id="pause" class="glass round" aria-label="菜单"><svg class="icon"><use href="#i-menu"/></svg></button>
     <div id="touch">
       <div id="stick" aria-label="移动摇杆"><span></span></div>
@@ -69,14 +71,28 @@
   </div>
   <div id="tip" role="status"></div>
   <button id="stop" class="glass round" aria-label="停止漫游" title="停止漫游"><svg class="icon"><use href="#i-close"/></svg></button>
+  <dialog id="ledger" aria-labelledby="ledger-title">
+    <div class="dialog-title">
+      <svg viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="24" r="21"/><path d="M24 0v7m0 34v7M0 24h7m34 0h7M12 16h24v15H21l-6 5v-5h-3z"/><path d="M17 24h3m3 0h3m3 0h3"/></svg>
+      <div><h2 id="ledger-title">评论石碑</h2><small id="count"></small></div>
+      <button id="leave" class="round" aria-label="关闭石碑" autofocus><svg class="icon"><use href="#i-close"/></svg></button>
+    </div>
+    <div id="entries" tabindex="0" aria-label="已收录评论"></div>
+    <div class="ledger-actions">
+      <button id="back">继续探索</button>
+      <button id="turn" class="primary">望向蔓生之城 <svg class="icon"><path d="m3 12 18 0m-7-7 7 7-7 7"/></svg></button>
+    </div>
+  </dialog>
   <dialog id="panel" aria-labelledby="dialog-title">
     <div class="dialog-title"><h2 id="dialog-title">操作说明</h2><button id="close" class="round" aria-label="关闭"><svg class="icon"><use href="#i-close"/></svg></button></div>
     <div class="desktop-help">
       <p><span>移动和加速</span><b>W A S D　·　Shift</b></p>
       <p><span>环顾四周</span><b>移动鼠标或按住拖动</b></p>
       <p><span>跳跃</span><b>空格</b></p>
-      <p><span>飞行 / 上升 / 下降</span><b>F　·　E　·　Q</b></p>
+      <p><span>靠近石碑查看评论</span><b>E</b></p>
+      <p><span>飞行 / 上升 / 下降</span><b>F　·　空格或 E　·　Q</b></p>
       <p><span>山脊 / 谷底 / 俯瞰</span><b>1　·　2　·　3</b></p>
+      <p><span>望向蔓生之城</span><b>4</b></p>
       <p><span>自动漫游 / 回到起点</span><b>C　·　R</b></p>
       <p><span>释放鼠标或暂停</span><b>Esc</b></p>
     </div>
@@ -85,9 +101,11 @@
       <p><span>环顾四周</span><b>滑动画面右侧</b></p>
       <p><span>跳跃</span><b>轻触上升键</b></p>
       <p><span>飞行</span><b>轻触纸飞机，按住升降键</b></p>
+      <p><span>查看评论</span><b>靠近石碑，点查看按钮</b></p>
     </div>
     <div class="panel-actions">
       <button id="again">回到起点</button>
+      <button id="city">望向巨城</button>
       <button id="showfilm">自动漫游</button>
       <button id="homebutton">返回首页</button>
     </div>

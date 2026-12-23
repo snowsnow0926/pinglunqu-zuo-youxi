@@ -10,12 +10,15 @@ mkdirSync(out,{recursive:true});
 const read=path=>readFileSync(join(base,path),'utf8').replaceAll('\r\n','\n');
 const write=(name,data)=>writeFileSync(join(out,name),data);
 const copy=(from,to)=>copyFileSync(join(base,from),join(out,to));
-for(const file of ['ridge.webp','index.html','game.js','style.css','renderer.js','world.js','quick.js']){
-  copy('web/'+file,file);
+copy('web/ridge.webp','ridge.webp');
+for(const file of ['index.html','game.js','style.css','renderer.js','world.js','quick.js']){
+  write(file,read('web/'+file));
 }
 write('license.txt','\ufeff'+read('LICENSE'));
 copy('world/first_light.svg','mark.svg');
 copy('world/cumulus.mist','cloud.bin');
+copy('world/landmarks.grove','city.bin');
+write('chronicle.js','export default '+read('world/chronicle.json').trim()+';\n');
 write('.nojekyll','');
 
 // Indices are fully determined by one diagonal per grid cell. Keep full
@@ -86,7 +89,10 @@ write('morning.bin',morning);
 console.log('First play bytes',startup.length,morning.length);
 // Port the existing Godot fragment functions to WebGL without duplicating them.
 // WebGL canvas colours are already in display space.
-const common=read('materials/air.gdshaderinc').replace('global uniform','uniform');
+const common=read('materials/air.gdshaderinc').replace('global uniform','uniform')
+  .replace('sampler2D relief : filter_linear, repeat_disable','highp sampler2D relief');
+const landmarks=read('materials/landmarks.gdshader').split('void fragment()')[1]
+  .replace('ALBEDO=to_linear(col);','pixel=vec4(col,1.0);');
 const fragment=read('materials/ground.gdshader');
 const ground=fragment.slice(fragment.indexOf('float fleck('))
   .replace('void fragment()', 'void main()')
@@ -96,6 +102,6 @@ const ground=fragment.slice(fragment.indexOf('float fleck('))
 const sky=read('materials/sky.gdshader').split('void sky()')[1]
   .replace('COLOR=to_linear(col);','pixel=vec4(col,1.0);');
 if(!sky.includes('pixel=')||!ground.includes('pixel='))throw Error('Shader interface changed');
-write('shaders.js',Object.entries({common,ground,sky}).map(([key,src])=>
+write('shaders.js',Object.entries({common,ground,sky,landmarks}).map(([key,src])=>
   'export const '+key+' = '+JSON.stringify(src)+';\n').join(''));
 console.log('Built',out,'vertices',count,'triangles',nidx/3,'mesh bytes',land.length);

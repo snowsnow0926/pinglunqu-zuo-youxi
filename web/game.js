@@ -1,5 +1,6 @@
 import {newCamera,clamp} from './world.js';
 import {buildRenderer} from './renderer.js';
+import chronicle from './chronicle.js';
 
 const el=id=>document.getElementById(id), canvas=el('world'), panel=el('panel');
 const coarse=matchMedia('(pointer:coarse)'), reduce=matchMedia('(prefers-reduced-motion:reduce)');
@@ -8,6 +9,32 @@ const touch={x:0,z:0,up:false,down:false};
 let camera,renderer,mode='menu',beforeFilm='menu',filmTime=0;
 let dragging=null,joystick=null,last=0,tipTimer=0;
 const key=k=>Number(keys.has(k));
+const ledger=el('ledger'),read=el('read');
+const blocked=()=>panel.open||ledger.open;
+el('count').textContent='B 站收录 '+chronicle.entries.length+' 条　·　北京时间';
+for(const item of chronicle.entries){
+  const row=document.createElement('article');
+  for(const [tag,text] of [['h3',item.author],['blockquote',item.text],['footer','v'+item.version+'　'+item.change],['small','生效于 '+item.effective]]){
+    const line=document.createElement(tag);
+    line.textContent=text;
+    row.append(line);
+  }
+  el('entries').append(row);
+}
+function openLedger(){
+  if(mode!=='play'||blocked()||!camera.nearStone())return;
+  release();camera.stop();tip('');
+  ledger.showModal();
+  el('entries').scrollTop=0;
+  if(document.pointerLockElement)document.exitPointerLock();
+}
+function closeLedger(){
+  ledger.close();release();lock();
+}
+read.onclick=openLedger;
+el('leave').onclick=el('back').onclick=closeLedger;
+el('turn').onclick=()=>{closeLedger();teleport(4);};
+ledger.oncancel=e=>{e.preventDefault();closeLedger();};
 function tip(text,duration=2800){
   clearTimeout(tipTimer);
   el('tip').textContent=text;
@@ -30,9 +57,14 @@ function setMode(next){
   if(next!=='play'&&document.pointerLockElement)document.exitPointerLock();
   if(camera)controls();
 }
-function menu(){camera?.reset();setMode('menu');}
+function spawn(){
+  camera.reset();
+  if(canvas.clientWidth/canvas.clientHeight<1.25)camera.face(renderer.groups[0],4);
+}
+function menu(){if(camera)spawn();setMode('menu');}
+window.addEventListener('resize',()=>{if(mode==='menu'&&camera)spawn();});
 function pause(){
-  if(panel.open||mode==='film')return;
+  if(blocked()||mode==='film')return;
   release();tip('');
   if(document.pointerLockElement)document.exitPointerLock();
   el('dialog-title').textContent=mode==='play'?'暂停探索':'操作说明';
@@ -49,11 +81,12 @@ function resume(){
 }
 function toggleFlight(){
   camera.toggleFly();controls();
-  tip(camera.fly?(coarse.matches?'飞行中，按住升降键调整高度':'飞行中　E 上升 · Q 下降'):'步行模式',1800);
+  tip(camera.fly?(coarse.matches?'飞行中，按住升降键调整高度':'飞行中　空格上升 · Q 下降'):'步行模式',1800);
 }
 function teleport(slot){
-  camera.reset(slot);controls();
-  tip(['','已回到山脊','已到达谷底','空中俯瞰'][slot],1500);
+  if(slot===1)spawn();else camera.reset(slot);
+  controls();
+  tip(['','已回到山脊','已到达谷底','空中俯瞰','蔓生之城　·　背向太阳，穿过拱门'][slot],2200);
 }
 function film(){
   if(!camera)return;
@@ -66,7 +99,7 @@ function endFilm(){
 }
 el('enter').onclick=()=>{
   setMode('play');lock();
-  tip(coarse.matches?'左手移动，右手滑动看四周':'WASD 移动　·　F 飞行　·　Esc 菜单',3700);
+  tip(coarse.matches?'左手移动，走近石碑查看评论':'WASD 移动　·　走近石碑按 E　·　4 望向巨城',4300);
 };
 el('movie').onclick=film;el('stop').onclick=endFilm;
 el('pause').onclick=el('help').onclick=pause;
@@ -74,6 +107,7 @@ el('close').onclick=el('resume').onclick=resume;
 el('homebutton').onclick=()=>{panel.close();menu();};
 el('showfilm').onclick=()=>{panel.close();film();};
 el('again').onclick=()=>{teleport(1);resume();};
+el('city').onclick=()=>{teleport(4);resume();};
 panel.addEventListener('click',e=>{
   const r=panel.getBoundingClientRect();
   if(e.target===panel&&(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom))resume();
@@ -96,25 +130,29 @@ document.addEventListener('fullscreenchange',()=>{
 document.addEventListener('pointerlockchange',()=>{
   const locked=document.pointerLockElement===canvas;
   document.body.classList.toggle('locked',locked);
-  if(!locked&&mode==='play'&&!panel.open)pause();
+  if(!locked&&mode==='play'&&!blocked())pause();
 });
 document.addEventListener('keydown',e=>{
-  if(panel.open||e.metaKey||e.ctrlKey||e.altKey||!camera)return;
+  if(e.metaKey||e.ctrlKey||e.altKey||!camera)return;
+  if(ledger.open&&e.code==='KeyE'&&!e.repeat){e.preventDefault();closeLedger();return;}
+  if(blocked())return;
   if(mode==='film'){
     if(e.code==='Escape'||e.code==='KeyC')endFilm();
     return;
   }
   if(mode!=='play')return;
-  if(['Space','KeyW','KeyS','KeyD','KeyA','KeyF','KeyC','KeyR','KeyQ','KeyE','ShiftLeft','ShiftRight','Escape','Digit1','Digit2','Digit3'].includes(e.code))e.preventDefault();
+  if(['Space','KeyW','KeyS','KeyD','KeyA','KeyF','KeyC','KeyR','KeyQ','KeyE','ShiftLeft','ShiftRight','Escape','Digit1','Digit2','Digit3','Digit4'].includes(e.code))e.preventDefault();
   if(e.repeat)return;
   keys.add(e.code);
   switch(e.code){
+    case 'KeyE':openLedger();break;
     case 'Escape':pause();break;
     case 'KeyF':toggleFlight();break;
     case 'KeyC':film();break;
     case 'KeyR':case 'Digit1':teleport(1);break;
     case 'Digit2':teleport(2);break;
     case 'Digit3':teleport(3);break;
+    case 'Digit4':teleport(4);break;
     case 'Space':camera.jump();break;
   }
 });
@@ -125,13 +163,13 @@ document.addEventListener('visibilitychange',()=>{
   last=performance.now();
 });
 canvas.addEventListener('pointerdown',e=>{
-  if(mode!=='play'||panel.open||dragging!==null)return;
+  if(mode!=='play'||blocked()||dragging!==null)return;
   if(e.pointerType==='mouse')lock();
   dragging={id:e.pointerId,x:e.clientX,y:e.clientY};
   canvas.setPointerCapture(e.pointerId);
 });
 document.addEventListener('mousemove',e=>{
-  if(mode==='play'&&!panel.open&&document.pointerLockElement===canvas)
+  if(mode==='play'&&!blocked()&&document.pointerLockElement===canvas)
     camera.look(e.movementX*.0022,e.movementY*.0022);
 });
 canvas.addEventListener('pointermove',e=>{
@@ -173,15 +211,15 @@ function frame(now){
   const dt=clamp((now-last)/1000,0,.1);
   if(mode==='menu'&&now-last<1000/24){requestAnimationFrame(frame);return;}
   last=now;
-  if(improve&&mode!=='film'){
+  if(improve&&mode!=='film'&&!blocked()){
     const before=renderer.height(camera.x,camera.z);
     improve();
     improve=null;
     const after=renderer.height(camera.x,camera.z);
-    camera.y=camera.fly?Math.max(camera.y,after+.93):camera.y+after-before;
+    camera.y=!camera.fly&&Math.abs(camera.y-before-1.73)<.05?after+1.73:Math.max(camera.y,after+(camera.fly ? .93 : 1.73));
     document.body.classList.add('detailed');
   }
-  if(!panel.open&&!document.hidden){
+  if(!blocked()&&!document.hidden){
     if(mode==='film'){
       filmTime+=dt;camera.film(Math.min(filmTime,15));
       if(filmTime>=15)endFilm();
@@ -192,6 +230,9 @@ function frame(now){
       for(let i=0;i<n;i++)camera.step(dt/n,x,z,lift,key('ShiftLeft')||key('ShiftRight')||Math.hypot(touch.x,touch.z)>.93);
     }else if(!reduce.matches)camera.time+=dt;
   }
+  const near=mode==='play'&&camera.nearStone();
+  if(near&&read.hidden)tip('');
+  read.hidden=!near||blocked();
   renderer.draw(camera);
   requestAnimationFrame(frame);
 }
@@ -199,6 +240,7 @@ function fail(err){
   console.error(err);
   document.body.classList.remove('live');
   if(panel.open)panel.close();
+  if(ledger.open)ledger.close();
   setMode('menu');
   el('movie').hidden=true;
   el('enter').disabled=false;
@@ -210,7 +252,8 @@ function fail(err){
 canvas.addEventListener('webglcontextlost',e=>{e.preventDefault();fail(Error('Context lost'));});
 try{
   renderer=await buildRenderer(canvas);
-  camera=newCamera(renderer.height);
+  camera=newCamera(renderer.height,renderer.groups);
+  spawn();
   renderer.draw(camera);
   document.body.classList.add('live');
   el('enter').querySelector('span').textContent='进入世界';

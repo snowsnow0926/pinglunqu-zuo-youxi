@@ -1,6 +1,16 @@
 // Colours are art-directed in display space, then written in linear light.
 global uniform float world_time;
 const vec3 SUN = vec3(0.84,0.49,-0.54);
+uniform sampler2D relief : filter_linear, repeat_disable;
+
+float city_shadow(vec3 p){
+    vec2 dir=normalize(SUN.xz);
+    vec2 offset=p.xz-vec2(-8.,40.5);
+    vec2 uv=vec2(dot(offset,vec2(dir.y,-dir.x)),dot(offset,dir)-p.y*length(SUN.xz)/SUN.y);
+    uv=(uv+vec2(160.,600.))/vec2(320.,640.);
+    float caster=textureLod(relief,uv,0.).r*255.;
+    return step(.1,caster)*smoothstep(.65,1.85,caster-p.y);
+}
 
 vec3 to_linear(vec3 x){
     return mix(x/12.92,pow(max(vec3(0.0),(x+0.055)/1.055),vec3(2.4)),step(0.04045,x));
