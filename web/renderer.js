@@ -1,3 +1,4 @@
+import {expand} from './quick.js';
 import {common,ground,sky} from './shaders.js';
 import {getBytes,readLand,rad} from './world.js';
 
@@ -67,8 +68,8 @@ function program(gl,vs,fs){
     gl.uniform1f(time,camera.time);
   };
 }
-function cloudTexture(gl,bytes){
-  let w=8192,h=1152;
+function cloudTexture(gl,bytes,texture){
+  let w=bytes.byteLength===1024*144*2?1024:8192,h=w*1152/8192;
   let src=new Uint8Array(bytes);
   if(src.length!==w*h*2)throw Error('云层数据不完整');
   while(w>gl.getParameter(gl.MAX_TEXTURE_SIZE)){
@@ -79,7 +80,6 @@ function cloudTexture(gl,bytes){
     }
     src=half;w>>=1;h>>=1;
   }
-  const texture=gl.createTexture();
   gl.bindTexture(gl.TEXTURE_2D,texture);
   gl.texImage2D(gl.TEXTURE_2D,0,gl.RG8,w,h,0,gl.RG,gl.UNSIGNED_BYTE,src);
   gl.generateMipmap(gl.TEXTURE_2D);
@@ -91,23 +91,31 @@ export async function buildRenderer(canvas){
   if(!gl)throw Error('WEBGL');
   if(!window.DecompressionStream)throw Error('DEFLATE');
   const surface=program(gl,surfaceVS,surfaceFS), air=program(gl,skyVS,skyFS);
-  const [land,clouds]=await Promise.all([getBytes('land.bin').then(readLand),getBytes('cloud.bin')]);
-  cloudTexture(gl,clouds);
+  const [first,clouds]=await Promise.all([getBytes('meadow.bin').then(expand).then(readLand),getBytes('morning.bin')]);
+  let land=first;
+  const texture=gl.createTexture();
+  cloudTexture(gl,clouds,texture);
   const vao=gl.createVertexArray();
   gl.bindVertexArray(vao);
+  const buffers=[gl.createBuffer(),gl.createBuffer(),gl.createBuffer()];
   function attribute(i,size,array,type){
-    const buffer=gl.createBuffer();
+    const buffer=buffers[i];
     gl.bindBuffer(gl.ARRAY_BUFFER,buffer);
     gl.bufferData(gl.ARRAY_BUFFER,array,gl.STATIC_DRAW);
     gl.enableVertexAttribArray(i);
     gl.vertexAttribPointer(i,size,type,type!==gl.FLOAT,0,0);
   }
-  attribute(0,3,land.pos,gl.FLOAT);
-  attribute(1,4,land.colors,gl.UNSIGNED_BYTE);
-  attribute(2,2,land.uv,gl.UNSIGNED_BYTE);
   const elem=gl.createBuffer();
-  gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,elem);
-  gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,land.indices,gl.STATIC_DRAW);
+  function upload(data){
+    gl.bindVertexArray(vao);
+    attribute(0,3,data.pos,gl.FLOAT);
+    attribute(1,4,data.colors,gl.UNSIGNED_BYTE);
+    attribute(2,2,data.uv,gl.UNSIGNED_BYTE);
+    gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,elem);
+    gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,data.indices,gl.STATIC_DRAW);
+    land=data;
+  }
+  upload(land);
   gl.enable(gl.DEPTH_TEST);
   gl.depthFunc(gl.LEQUAL);
   const axes=new Float32Array(9);
@@ -134,5 +142,9 @@ export async function buildRenderer(canvas){
     gl.bindVertexArray(null);
     gl.drawArrays(gl.TRIANGLES,0,3);
   }
-  return {draw,height:land.height};
+  async function refine(){
+    const [detail,sky]=await Promise.all([getBytes('land.bin').then(readLand),getBytes('cloud.bin')]);
+    return ()=>{upload(detail);cloudTexture(gl,sky,texture);};
+  }
+  return {draw,height:(x,z)=>land.height(x,z),refine};
 }

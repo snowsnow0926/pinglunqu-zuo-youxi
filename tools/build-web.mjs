@@ -3,14 +3,14 @@
 import {readFileSync,writeFileSync,copyFileSync,mkdirSync} from 'node:fs';
 import {fileURLToPath} from 'node:url';
 import {resolve,join} from 'node:path';
-import {deflateSync} from 'node:zlib';
+import {deflateSync,inflateSync} from 'node:zlib';
 const base=fileURLToPath(new URL('../',import.meta.url));
 const out=resolve(base,'dist');
 mkdirSync(out,{recursive:true});
 const read=path=>readFileSync(join(base,path),'utf8').replaceAll('\r\n','\n');
 const write=(name,data)=>writeFileSync(join(out,name),data);
 const copy=(from,to)=>copyFileSync(join(base,from),join(out,to));
-for(const file of ['ridge.webp','index.html','game.js','style.css','renderer.js','world.js']){
+for(const file of ['ridge.webp','index.html','game.js','style.css','renderer.js','world.js','quick.js']){
   copy('web/'+file,file);
 }
 write('license.txt','\ufeff'+read('LICENSE'));
@@ -41,6 +41,49 @@ for(let i=0;i<nidx/6;i++){
 const land=deflateSync(mp,{level:9});
 write('land.bin',land);
 
+// A small first frame for mobile networks. Each packed node keeps its original
+// jitter at 4-bit precision and its height to one centimetre.
+const stride=3, small=(side-1)/stride+1;
+if(side!==433)throw Error('Update the compact mesh layout');
+const qn=small*small;
+const q=Buffer.alloc(1+8*qn);
+q[0]=stride;
+const jitter=n=>Math.min(15,Math.max(0,Math.round(n/.035+7.5)));
+for(let k=0;k<qn;k++){
+  const a=k%small*stride,b=Math.floor(k/small)*stride,i=b*side+a;
+  const x=mp.readFloatLE(16+i*12),z=mp.readFloatLE(24+i*12);
+  const h=Math.round((20+mp.readFloatLE(20+i*12))*100);
+  if(h<0||h>65535)throw Error('Update height encoding range');
+  const r=Math.hypot(x,z);
+  let lo=0,hi=400;
+  for(let it=0;it<24;it++){
+    const m=(lo+hi)*.5,x2=(m/90)**2;
+    if(1.44*m*(1+.68*x2+.15*x2*x2)<r)lo=m;else hi=m;
+  }
+  const inv=lo/Math.max(r,1e-8);
+  q[1+k]=jitter(x*inv-a+216)+16*jitter(z*inv-b+216);
+  q[1+qn+k]=h>>8;q[1+qn*2+k]=h&255;
+  for(let j=0;j<4;j++)q[1+qn*(3+j)+k]=mp[cut+4*i+j];
+  q[1+qn*7+k]=Math.round(mp[cut+count*4+2*i]/17)+16*Math.round(mp[cut+count*4+2*i+1]/17);
+}
+const startup=deflateSync(q,{level:9});
+write('meadow.bin',startup);
+const skyMap=inflateSync(readFileSync(join(base,'world/cumulus.mist')));
+const sw=1024,sh=144;
+const skyLite=Buffer.alloc(sw*sh*2);
+for(let j=0;j<sh;j++)for(let i=0;i<sw;i++){
+  let alpha=0,light=0;
+  for(let b=0;b<8;b++)for(let a=0;a<8;a++){
+    const p=2*((8*j+b)*8192+8*i+a);
+    alpha+=skyMap[p+1];light+=skyMap[p+1]*skyMap[p];
+  }
+  const k=2*(j*sw+i);
+  skyLite[k]=alpha?Math.round(light/alpha):183;
+  skyLite[k+1]=Math.round(alpha/64);
+}
+const morning=deflateSync(skyLite,{level:9});
+write('morning.bin',morning);
+console.log('First play bytes',startup.length,morning.length);
 // Port the existing Godot fragment functions to WebGL without duplicating them.
 // WebGL canvas colours are already in display space.
 const common=read('materials/air.gdshaderinc').replace('global uniform','uniform');

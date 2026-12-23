@@ -1,6 +1,6 @@
 # 评论区做游戏
 
-**[在线试玩](https://pinglunqu-zuo-youxi.quentin-banks664932.chatgpt.site/)**　·　[参与讨论](https://github.com/snowsnow0926/pinglunqu-zuo-youxi/issues)　·　[非商业使用许可](LICENSE)
+**[在线试玩](https://dsponline.cn/pinglunqu/)**　·　[参与讨论](https://github.com/snowsnow0926/pinglunqu-zuo-youxi/issues)　·　[非商业使用许可](LICENSE)
 
 我们从一片空地开始。你从山脊走下来，脚下是草地，前面是山谷。**如果只能加一样东西，你想加什么？第一次碰它会发生什么？**
 
@@ -16,7 +16,7 @@
 
 ## 浏览器试玩
 
-点击「进入世界」即可自由探索，点「自动漫游」可观看 15 秒实机镜头。手机用左下角的摇杆移动，在画面右半边滑动视角。纸飞机按钮切换飞行，按住升降按钮调整高度。建议使用支持 WebGL 2 和 DecompressionStream 的现代浏览器。
+主站在[腾讯云](https://dsponline.cn/pinglunqu/)，另有[备用试玩站](https://pinglunqu-zuo-youxi.quentin-banks664932.chatgpt.site/)。点击「进入世界」即可自由探索，点「自动漫游」可观看 15 秒实机镜头。手机用左下角的摇杆移动，在画面右半边滑动视角。纸飞机按钮切换飞行，按住升降按钮调整高度。建议使用支持 WebGL 2 和 DecompressionStream 的现代浏览器。
 
 ## 电脑操作
 
@@ -42,9 +42,9 @@ node tools/check-web.mjs
 python -m http.server 8136 --bind 127.0.0.1 --directory dist
 ~~~
 
-在浏览器打开 [本地试玩页](http://127.0.0.1:8136/)。部署时将构建后的 dist 目录作为静态网站根目录，或将其内容放到子路径下。请保留 license.txt 和全部资源文件。两个 .bin 文件由浏览器自行解压，服务器按普通二进制文件提供即可。
+在浏览器打开 [本地试玩页](http://127.0.0.1:8136/)。部署时将构建后的 dist 目录作为静态网站根目录，或将其内容放到子路径下。请保留 license.txt 和全部资源文件。所有 .bin 文件由浏览器自行解压，服务器按普通二进制文件提供即可。
 
-[网页版](web) 使用原生 WebGL 2 渲染。构建脚本复用 Godot 的地形顶点、三角形对角线、云层和着色器代码。键鼠、触控和镜头逻辑在浏览器本地运行。
+[网页版](web) 使用原生 WebGL 2 渲染。构建脚本复用 Godot 的地形顶点、三角形对角线、云层和着色器代码。键鼠、触控和镜头逻辑在浏览器本地运行。首次加载使用同一片地形的精简网格，地形和云层合计约 164 KB。之后在后台载入完整网格和云图。支持省流量模式的浏览器在开启该模式时只请求精简版。
 
 ## 打开 Godot 工程
 

@@ -168,10 +168,19 @@ for(const [button,name] of [[el('jump'),'up'],[el('down'),'down']]){
   };
   button.onlostpointercapture=()=>{touch[name]=false;};
 }
+let improve=null;
 function frame(now){
   const dt=clamp((now-last)/1000,0,.1);
   if(mode==='menu'&&now-last<1000/24){requestAnimationFrame(frame);return;}
   last=now;
+  if(improve&&mode!=='film'){
+    const before=renderer.height(camera.x,camera.z);
+    improve();
+    improve=null;
+    const after=renderer.height(camera.x,camera.z);
+    camera.y=camera.fly?Math.max(camera.y,after+.93):camera.y+after-before;
+    document.body.classList.add('detailed');
+  }
   if(!panel.open&&!document.hidden){
     if(mode==='film'){
       filmTime+=dt;camera.film(Math.min(filmTime,15));
@@ -207,4 +216,7 @@ try{
   el('enter').querySelector('span').textContent='进入世界';
   el('enter').disabled=el('movie').disabled=false;
   last=performance.now();requestAnimationFrame(frame);
+  if(!navigator.connection?.saveData){
+    renderer.refine().then(apply=>{improve=apply;}).catch(()=>{/* The first level stays playable offline. */});
+  }
 }catch(err){fail(err);}
