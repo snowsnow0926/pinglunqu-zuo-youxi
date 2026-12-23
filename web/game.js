@@ -260,6 +260,7 @@ try{
   el('enter').disabled=el('movie').disabled=false;
   last=performance.now();requestAnimationFrame(frame);
   if(!navigator.connection?.saveData){
+    renderer.refineCity().then(()=>document.body.classList.add('gardens')).catch(()=>{/* The distant city remains traversable. */});
     renderer.refine().then(apply=>{improve=apply;}).catch(()=>{/* The first level stays playable offline. */});
   }
 }catch(err){fail(err);}

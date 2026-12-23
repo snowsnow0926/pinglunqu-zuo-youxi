@@ -94,13 +94,12 @@ export async function buildRenderer(canvas){
   if(!window.DecompressionStream)throw Error('DEFLATE');
   const surface=program(gl,surfaceVS,surfaceInputs+ground), air=program(gl,skyVS,skyFS);
   const scenery=program(gl,surfaceVS,surfaceInputs+'void main()'+landmarks);
-  const [first,clouds,city]=await Promise.all([getBytes('meadow.bin').then(expand).then(readLand),getBytes('morning.bin'),getBytes('city.bin').then(readCity)]);
+  const [first,clouds,city]=await Promise.all([getBytes('meadow.bin').then(expand).then(readLand),getBytes('morning.bin'),getBytes('approach.bin').then(data=>readCity(data,128))]);
   let land=first;
   const texture=gl.createTexture();
   cloudTexture(gl,clouds,texture);
   gl.activeTexture(gl.TEXTURE1);
   gl.bindTexture(gl.TEXTURE_2D,gl.createTexture());
-  gl.texImage2D(gl.TEXTURE_2D,0,gl.R8,1024,2048,0,gl.RED,gl.UNSIGNED_BYTE,city.relief);
   gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR);
   gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);
   gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);
@@ -126,12 +125,20 @@ export async function buildRenderer(canvas){
   }
   upload(land);
   const cityVao=gl.createVertexArray();
-  gl.bindVertexArray(cityVao);
-  attribute(0,3,city.pos,gl.FLOAT,gl.createBuffer());
-  attribute(1,4,city.colors,gl.UNSIGNED_BYTE,gl.createBuffer());
-  gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,gl.createBuffer());
-  gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,city.indices,gl.STATIC_DRAW);
-  const cityCount=city.indices.length;
+  const points=gl.createBuffer(),tints=gl.createBuffer(),faces=gl.createBuffer();
+  let cityCount;
+  function uploadCity(data){
+    gl.activeTexture(gl.TEXTURE1);
+    gl.texImage2D(gl.TEXTURE_2D,0,gl.R8,data.side,data.side*2,0,gl.RED,gl.UNSIGNED_BYTE,data.relief);
+    gl.activeTexture(gl.TEXTURE0);
+    gl.bindVertexArray(cityVao);
+    attribute(0,3,data.pos,gl.FLOAT,points);
+    attribute(1,4,data.colors,gl.UNSIGNED_BYTE,tints);
+    gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,faces);
+    gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,data.indices,gl.STATIC_DRAW);
+    cityCount=data.indices.length;
+  }
+  uploadCity(city);
   gl.enable(gl.DEPTH_TEST);
   gl.depthFunc(gl.LEQUAL);
   const axes=new Float32Array(9);
@@ -165,5 +172,6 @@ export async function buildRenderer(canvas){
     const [detail,sky]=await Promise.all([getBytes('land.bin').then(readLand),getBytes('cloud.bin')]);
     return ()=>{upload(detail);cloudTexture(gl,sky,texture);};
   }
-  return {draw,height:(x,z)=>land.height(x,z),refine,groups:city.groups};
+  const refineCity=()=>getBytes('city.bin').then(readCity).then(uploadCity);
+  return {draw,height:(x,z)=>land.height(x,z),refine,refineCity,groups:city.groups};
 }

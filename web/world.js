@@ -52,10 +52,10 @@ export function readLand(buffer) {
   return {pos,colors,uv,indices,height};
 }
 
-export function readCity(buffer){
+export function readCity(buffer,side=1024){
   const [magic,n,m,padded]=new Uint32Array(buffer,0,4);
   const start=16+padded, atlas=start+n*4+m*4;
-  if(magic!==0x31464349||padded<6*n||atlas+2097152>=buffer.byteLength)
+  if(magic!==0x31464349||padded<6*n||atlas+side*side*2>=buffer.byteLength)
     throw Error('地标数据不完整');
   const delta=new Int16Array(buffer,16,n*3),pos=new Float32Array(n*3);
   for(let k=0;k<3;k++){
@@ -65,9 +65,9 @@ export function readCity(buffer){
   const colors=new Uint8Array(buffer,start,n*4);
   const indices=new Uint32Array(buffer,start+n*4,m);
   for(let i=1;i<m;i++)indices[i]+=indices[i-1];
-  const relief=new Uint8Array(buffer,atlas,2097152);
+  const relief=new Uint8Array(buffer,atlas,side*side*2);
   const groups=JSON.parse(new TextDecoder().decode(new Uint8Array(buffer,atlas+relief.length)));
-  return {pos,colors,indices,relief,groups};
+  return {pos,colors,indices,relief,groups,side};
 }
 
 // Resolve the player's movement against local building courses. The previous

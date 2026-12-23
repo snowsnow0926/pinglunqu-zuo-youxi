@@ -59,7 +59,7 @@ python -m http.server 8136 --bind 127.0.0.1 --directory dist
 - [FirstLand.tscn](FirstLand.tscn) 为主场景。[terrain.gd](scripts/terrain.gd) 从同一组三角形读取渲染网格和行走高度。
 - [explore.gd](scripts/explore.gd) 定义出生点、谷底、移动和电影镜头。后续各期可以沿原路线拍摄，方便对比。
 - [chronicle.json](world/chronicle.json) 保存收录的评论、署名、版本和北京时间。两个版本共用这份记录。新增评论时请保留已有条目的生效时间。
-- [bake-city.mjs](tools/bake-city.mjs) 生成两端通用的建筑、植被、阴影和碰撞数据，压缩后约 423 KB。修改地形或建筑后运行 `node tools/bake-city.mjs`，再构建网页版和 Windows 版。
+- [bake-city.mjs](tools/bake-city.mjs) 生成两端通用的地标数据（约 423 KB）和网页首载版（约 136 KB）。首载版保留完整石碑、城门和通行路线，后台补齐远处植被和阴影。修改地形或建筑后运行 `node tools/bake-city.mjs`，再构建网页版和 Windows 版。
 - [materials](materials) 包含地表、雾、天空和云影着色器。固定日照方向的地形阴影已预计算。
 - [world](world) 中的地形和云图可以重新生成。若要改动它们，使用 Python 3.12 和 NumPy 2.3.5，在工程根目录执行以下命令。前两行会覆盖已有地形和云图。
 

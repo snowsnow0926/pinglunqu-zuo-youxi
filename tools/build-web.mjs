@@ -11,6 +11,8 @@ const read=path=>readFileSync(join(base,path),'utf8').replaceAll('\r\n','\n');
 const write=(name,data)=>writeFileSync(join(out,name),data);
 const copy=(from,to)=>copyFileSync(join(base,from),join(out,to));
 copy('web/ridge.webp','ridge.webp');
+copy('web/dawn.webp','dawn.webp');
+copy('web/approach.bin','approach.bin');
 for(const file of ['index.html','game.js','style.css','renderer.js','world.js','quick.js']){
   write(file,read('web/'+file));
 }
@@ -102,6 +104,12 @@ const ground=fragment.slice(fragment.indexOf('float fleck('))
 const sky=read('materials/sky.gdshader').split('void sky()')[1]
   .replace('COLOR=to_linear(col);','pixel=vec4(col,1.0);');
 if(!sky.includes('pixel=')||!ground.includes('pixel='))throw Error('Shader interface changed');
-write('shaders.js',Object.entries({common,ground,sky,landmarks}).map(([key,src])=>
-  'export const '+key+' = '+JSON.stringify(src)+';\n').join(''));
+const shaders=Object.entries({common,ground,sky,landmarks}).map(([key,src])=>
+  'export const '+key+' = '+JSON.stringify(src)+';\n').join('');
+write('shaders.js',shaders);
+// One module request on high-latency connections. These sources use only
+// static, single-line imports with the same binding names.
+const sources=['quick','world','renderer','game'].map(name=>
+  read('web/'+name+'.js').replace(/^import .* from '\.\/[a-z]+\.js';\n/gm,''));
+write('play.js',[shaders,'const chronicle='+read('world/chronicle.json').trim()+';',...sources].join('\n'));
 console.log('Built',out,'vertices',count,'triangles',nidx/3,'mesh bytes',land.length);

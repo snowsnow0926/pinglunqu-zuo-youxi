@@ -2,7 +2,7 @@
 :root{font:16px/1.5 "PingFang SC","Microsoft Yahei",system-ui,sans-serif;color:#fffef5;background:#25574b;--gold:#ffdf68;--ink:#133a37;--gutter:clamp(1.15rem,3.25vw,4.5rem);--top:max(var(--gutter),calc(env(safe-area-inset-top) + .7rem));--foot:max(1.5rem,calc(env(safe-area-inset-bottom) + 1rem))}
 body,html,main,#world,#shade,#home{margin:0;position:absolute;inset:0;width:100%;height:100%;overflow:hidden}
 body{user-select:none;-webkit-user-select:none;overscroll-behavior:none;-webkit-tap-highlight-color:transparent}
-main{background:url('ridge.webp') center/cover}
+main{background:url('dawn.webp') center/cover}
 .defs{width:0;height:0;position:absolute}
 #world{opacity:0;touch-action:none;transition:opacity .35s}
 body.live #world{opacity:1}

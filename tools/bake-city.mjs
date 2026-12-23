@@ -37,6 +37,9 @@ const pick=a=>a[Math.floor(a.length*rand())];
 const tau=2*Math.PI, {sin,cos}=Math;
 const sun=Math.hypot(.84,.54),sx=.84/sun,sz=-.54/sun;
 const groups=[],xyz=[],rgba=[],indices=[],corners=new Map();
+// Skip entire decorative meshes on slow connections, never individual faces.
+const detail=new Map();
+let vineNumber=0,shrubNumber=0;
 let group;
 function begin(name,x,z,s,c){
   group={name,x,z,s,c,boxes:[],first:indices.length};
@@ -77,6 +80,7 @@ function rect(x,z,b,t,w,d,color,bevel=0,top=1){
 }
 // Irregular faceted stones, canopies, crystals and flowers.
 function gem(x,y,z,w,h,d,color,n=5,rough=.16){
+  const first=indices.length;
   const a=rand()*tau;
   const low=corner(x,y-h,z,color),high=corner(x,y+h,z,color);
   const mid=Array.from({length:n},(_,i)=>{
@@ -84,6 +88,7 @@ function gem(x,y,z,w,h,d,color,n=5,rough=.16){
     return corner(x+r*cos(a+i*tau/n)*w,y+(rand()-.5)*h*rough*2,z+r*sin(a+i*tau/n)*d,color);
   });
   for(let i=0;i<n;i++)indices.push(low,mid[i],mid[(i+1)%n],high,mid[i],mid[(i+1)%n]);
+  if(group.name==='city'&&greens.includes(color)&&++shrubNumber%8)detail.set(first,indices.length);
 }
 function arc(x,y,z,r,thick,depth,color,from=0,to=tau,n=36){
   let last;
@@ -102,6 +107,7 @@ const greens=[0x286341,0x438437,0x8cba32,0x619b2b,0xbccf3a];
 const leaf=()=>pick(greens);
 // Curving strips split into leaf clusters. Face can run along either wall.
 function vine(x,y,z,len,width,side=0){
+  const first=indices.length;
   const phase=rand()*tau,m=Math.ceil(3+len/(width*2.6));
   const at=(u,v,q)=>[x+(side?q*side:u),y+v,z+(side?u:q)];
   let last;
@@ -119,6 +125,7 @@ function vine(x,y,z,len,width,side=0){
       .map(([a,b,c])=>corner(...at(u+a,v+b,q+c+.03),tint));
     quad(...rim);
   }
+  if(group.name==='city'&&++vineNumber%10)detail.set(first,indices.length);
 }
 function tree(x,y,z,h){
   rect(x,z,y-.25,y+.73*h,h*.11,h*.10,0x614537,0,.52);
@@ -374,16 +381,36 @@ for(let i=0;i<indices.length;i+=3){
 }
 // Header, delta centimetres, display colours + surface type, delta indices, atlas,
 // and small local-space collision boxes. Keep the layout aligned on 32 bits.
-const header=new Uint32Array([0x31464349,xyz.length/3,indices.length,Math.ceil(xyz.length/2)*4]);
-const points=new Int16Array(header[3]/2);
-for(let i=0;i<xyz.length;i++){
-  const delta=xyz[i]-(xyz[i-3]??0);
-  if(Math.abs(delta)>32767)throw Error('Split large position delta');
-  points[i]=delta;
+function pack(coords,colors,faces,atlas){
+  const header=new Uint32Array([0x31464349,coords.length/3,faces.length,Math.ceil(coords.length/2)*4]);
+  const points=new Int16Array(header[3]/2);
+  for(let i=0;i<coords.length;i++){
+    const delta=coords[i]-(coords[i-3]??0);
+    if(Math.abs(delta)>32767)throw Error('Split large position delta');
+    points[i]=delta;
+  }
+  const steps=Int32Array.from(faces,(v,i)=>v-(faces[i-1]??0));
+  const packed=Buffer.concat([header,points,new Uint8Array(colors),steps,atlas]
+    .map(a=>Buffer.from(a.buffer)).concat(Buffer.from(JSON.stringify(groups))));
+  return deflateSync(packed,{level:9});
 }
-const steps=Int32Array.from(indices,(v,i)=>v-(indices[i-1]??0));
-const packed=Buffer.concat([header,points,new Uint8Array(rgba),steps,shadow]
-  .map(a=>Buffer.from(a.buffer)).concat(Buffer.from(JSON.stringify(groups))));
-const compressed=deflateSync(packed,{level:9});
+const compressed=pack(xyz,rgba,indices,shadow);
 writeFileSync(world('landmarks.grove'),compressed);
 console.log(xyz.length/3,'vertices,',indices.length/3,'triangles,',compressed.length,'bytes');
+
+const lookup=new Map(), coords=[],colors=[],faces=[];
+for(let i=0;i<indices.length;){
+  if(detail.has(i)){i=detail.get(i);continue;}
+  const p=indices[i++];
+  if(!lookup.has(p)){
+    lookup.set(p,lookup.size);
+    coords.push(...xyz.slice(3*p,3*p+3));
+    colors.push(...rgba.slice(4*p,4*p+4));
+  }
+  faces.push(lookup.get(p));
+}
+const small=new Uint8Array(128*256);
+for(let y=0;y<256;y++)for(let x=0;x<128;x++)small[y*128+x]=shadow[(8*y+4)*width+x*8+4];
+const preview=pack(coords,colors,faces,small);
+writeFileSync(new URL('../web/approach.bin',import.meta.url),preview);
+console.log('Preview:',preview.length,'bytes');
